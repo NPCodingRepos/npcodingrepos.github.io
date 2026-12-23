@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Request a quote</title>
+<style>
+:root{--navy:#0F1019;--card:#181A28;--line:#2A2D40;--text:#F4F2EE;--soft:#AEB3CB;--accent:#C700BB;--accent2:#FB3DEF}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--navy);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Rubik,Assistant,Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:28px 20px 40px}
+.dot{width:14px;height:14px;border-radius:7px;background:var(--accent2);margin-bottom:14px}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px}
+.sub{color:var(--soft);font-size:16px;margin:0 0 22px}
+form{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;display:grid;gap:14px}
+label{display:grid;gap:6px;font-size:14px;color:var(--soft)}
+input[type=text],textarea{width:100%;font:inherit;font-size:17px;color:var(--text);background:var(--navy);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+textarea{min-height:92px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--accent2);outline-offset:1px}
+.opt{opacity:.7;font-size:12px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--soft);line-height:1.45}
+.consent input{margin-top:3px;width:20px;height:20px;accent-color:var(--accent);flex:none}
+button{font:inherit;font-weight:700;font-size:17px;color:#fff;background:var(--accent);border:0;border-radius:16px;padding:15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.err{color:#FF8A8A;font-size:14px;min-height:18px}
+.note{color:var(--soft);font-size:13px;margin-top:16px;line-height:1.5}
+.bad{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="dot"></div>
+  <h1 id="h"></h1>
+  <p class="sub" id="sub"></p>
+  <form id="f" autocomplete="off" novalidate>
+    <label><span id="l-name"></span><input type="text" id="name" maxlength="80" autocomplete="name"></label>
+    <label><span id="l-what"></span><textarea id="what" maxlength="400"></textarea></label>
+    <label><span id="l-where"></span><input type="text" id="where" maxlength="120"></label>
+    <label><span id="l-when"></span><input type="text" id="when" maxlength="80"></label>
+    <div class="consent"><input type="checkbox" id="ok"><label for="ok" id="l-ok" style="display:inline;color:inherit"></label></div>
+    <div class="err" id="err" role="alert"></div>
+    <button type="submit" id="go" disabled></button>
+  </form>
+  <p class="note" id="note"></p>
+  <div class="bad" id="bad" hidden></div>
+</main>
+<script>
+(function (root) {
+  var LANGS = ['en', 'he', 'fr', 'es', 'pt', 'ru'];
+  // The words of the message; src/domain/requestPage.ts holds the same table and a test keeps the two equal.
+  var LABELS = {
+    en: { name: 'Name', what: 'What I need', where: 'Where', when: 'When' },
+    he: { name: 'שם', what: 'מה צריך', where: 'איפה', when: 'מתי' },
+    fr: { name: 'Nom', what: "Ce qu'il me faut", where: 'Où', when: 'Quand' },
+    es: { name: 'Nombre', what: 'Qué necesito', where: 'Dónde', when: 'Cuándo' },
+    pt: { name: 'Nome', what: 'O que preciso', where: 'Onde', when: 'Quando' },
+    ru: { name: 'Имя', what: 'Что нужно', where: 'Где', when: 'Когда' }
+  };
+  var INTRO = {
+    en: function (p) { return 'Hi ' + p + ', a new request from your page:'; },
+    he: function (p) { return 'היי ' + p + ', בקשה חדשה מהדף שלך:'; },
+    fr: function (p) { return 'Bonjour ' + p + ', une nouvelle demande depuis votre page :'; },
+    es: function (p) { return 'Hola ' + p + ', una nueva solicitud desde tu página:'; },
+    pt: function (p) { return 'Olá ' + p + ', um novo pedido da sua página:'; },
+    ru: function (p) { return 'Здравствуйте, ' + p + ', новая заявка с вашей страницы:'; }
+  };
+  var TX = {
+    en: { h: 'Request a quote from {n}', send: 'Send on WhatsApp', name: 'Your name', what: 'What do you need?', where: 'Where?', when: 'When?', opt: 'optional',
+      ok: 'I agree that my name and request are sent to {n} on WhatsApp so they can reply to me. Nothing is saved on this page or by anyone else.',
+      note: 'This page stores nothing. When you tap the button, your WhatsApp opens with the request already written, and you press send there.',
+      need: 'Please add your name and what you need, and tick the box.', bad: 'This link is incomplete. Ask for the link again.' },
+    he: { h: 'בקשת הצעת מחיר מ{n}', send: 'שליחה בוואטסאפ', name: 'השם שלך', what: 'מה צריך?', where: 'איפה?', when: 'מתי?', opt: 'לא חובה',
+      ok: 'הסכמה: השם והבקשה שלי יישלחו ל{n} בוואטסאפ כדי שיחזרו אליי. שום דבר לא נשמר בדף הזה או אצל גורם אחר.',
+      note: 'הדף הזה לא שומר כלום. בלחיצה על הכפתור נפתח הוואטסאפ שלך עם הבקשה כבר כתובה, ושם לוחצים על שליחה.',
+      need: 'כתבו את השם ומה צריך, וסמנו את התיבה.', bad: 'הקישור לא שלם. בקשו את הקישור שוב.' },
+    fr: { h: 'Demander un devis à {n}', send: 'Envoyer sur WhatsApp', name: 'Votre nom', what: 'De quoi avez-vous besoin ?', where: 'Où ?', when: 'Quand ?', opt: 'facultatif',
+      ok: 'J’accepte que mon nom et ma demande soient envoyés à {n} sur WhatsApp pour qu’on me réponde. Rien n’est enregistré sur cette page ni ailleurs.',
+      note: 'Cette page ne stocke rien. En touchant le bouton, WhatsApp s’ouvre avec la demande déjà écrite et vous appuyez sur envoyer.',
+      need: 'Ajoutez votre nom et votre besoin, et cochez la case.', bad: 'Ce lien est incomplet. Demandez-le à nouveau.' },
+    es: { h: 'Pide una cotización a {n}', send: 'Enviar por WhatsApp', name: 'Tu nombre', what: '¿Qué necesitas?', where: '¿Dónde?', when: '¿Cuándo?', opt: 'opcional',
+      ok: 'Acepto que mi nombre y mi solicitud se envíen a {n} por WhatsApp para que me respondan. No se guarda nada en esta página ni en otro lugar.',
+      note: 'Esta página no guarda nada. Al tocar el botón se abre tu WhatsApp con la solicitud ya escrita y tú pulsas enviar.',
+      need: 'Escribe tu nombre y lo que necesitas, y marca la casilla.', bad: 'Este enlace está incompleto. Pídelo de nuevo.' },
+    pt: { h: 'Peça um orçamento a {n}', send: 'Enviar pelo WhatsApp', name: 'Seu nome', what: 'O que você precisa?', where: 'Onde?', when: 'Quando?', opt: 'opcional',
+      ok: 'Concordo que meu nome e meu pedido sejam enviados a {n} pelo WhatsApp para que me respondam. Nada é guardado nesta página nem em outro lugar.',
+      note: 'Esta página não guarda nada. Ao tocar no botão, seu WhatsApp abre com o pedido já escrito e você aperta enviar.',
+      need: 'Informe seu nome e o que precisa, e marque a caixa.', bad: 'Este link está incompleto. Peça o link de novo.' },
+    ru: { h: 'Запросить расчёт у {n}', send: 'Отправить в WhatsApp', name: 'Ваше имя', what: 'Что вам нужно?', where: 'Где?', when: 'Когда?', opt: 'по желанию',
+      ok: 'Согласие: моё имя и запрос будут отправлены {n} в WhatsApp, чтобы мне ответили. Ничего не сохраняется на этой странице или где-либо ещё.',
+      note: 'Эта страница ничего не хранит. После нажатия кнопки откроется ваш WhatsApp с готовым текстом, и вы нажимаете отправить.',
+      need: 'Укажите имя и что нужно, и поставьте галочку.', bad: 'Ссылка неполная. Попросите ссылку ещё раз.' }
+  };
+  function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function dec(s) { try { return decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { return ''; } }
+  /** "#n=..&t=..&a=..&w=..&l=..&s=.." -> the professional's public details, or null when unusable. */
+  function readHash(h) {
+    var o = {}, parts = String(h || '').replace(/^#/, '').split('&');
+    for (var i = 0; i < parts.length; i++) { var k = parts[i].indexOf('='); if (k > 0) o[parts[i].slice(0, k)] = dec(parts[i].slice(k + 1)); }
+    var w = (o.w || '').replace(/\D/g, '');
+    if (!clean(o.n) || w.length < 7 || w.length > 15) return null;
+    var l = LANGS.indexOf(o.l) >= 0 ? o.l : 'en';
+    var s = /^[a-z0-9][a-z0-9-]{0,39}$/.test(o.s || '') ? o.s : '';
+    return { name: clean(o.n).slice(0, 80), trade: clean(o.t).slice(0, 80), area: clean(o.a).slice(0, 60), w: w, lang: l, tag: s };
+  }
+  function compose(lang, pro, r) {
+    var L = LABELS[lang], lines = [INTRO[lang](pro), L.name + ': ' + clean(r.name), L.what + ': ' + clean(r.what)];
+    if (clean(r.where)) lines.push(L.where + ': ' + clean(r.where));
+    if (clean(r.when)) lines.push(L.when + ': ' + clean(r.when));
+    if (r.tag) lines.push('(s=' + r.tag + ')');
+    return lines.join('\n');
+  }
+  function waUrl(w, text) { return 'https://wa.me/' + w + '?text=' + encodeURIComponent(text); }
+  root.__req = { readHash: readHash, compose: compose, waUrl: waUrl, LABELS: LABELS, TX: TX };
+  if (typeof document === 'undefined') return;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var pro = readHash(location.hash);
+  var lang = pro ? pro.lang : 'en';
+  var X = TX[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  if (!pro) {
+    $('f').hidden = true; $('h').hidden = true; $('sub').hidden = true; $('note').hidden = true;
+    $('bad').hidden = false; $('bad').textContent = X.bad; return;
+  }
+  var title = X.h.replace('{n}', pro.name);
+  document.title = title;
+  $('h').textContent = title;
+  $('sub').textContent = [pro.trade, pro.area].filter(Boolean).join(' · ');
+  $('l-name').textContent = X.name;
+  $('l-what').textContent = X.what;
+  $('l-where').textContent = X.where + ' (' + X.opt + ')';
+  $('l-when').textContent = X.when + ' (' + X.opt + ')';
+  $('l-ok').textContent = X.ok.replace('{n}', pro.name);
+  $('go').textContent = X.send;
+  $('note').textContent = X.note;
+  var check = function () { $('go').disabled = !$('ok').checked; };
+  $('ok').addEventListener('change', check);
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var r = { name: $('name').value, what: $('what').value, where: $('where').value, when: $('when').value, tag: pro.tag };
+    if (!$('ok').checked || !clean(r.name) || !clean(r.what)) { $('err').textContent = X.need; return; }
+    $('err').textContent = '';
+    location.href = waUrl(pro.w, compose(lang, pro.name, r));
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+</body>
+</html>
